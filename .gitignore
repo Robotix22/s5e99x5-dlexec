@@ -1,0 +1,3 @@
+/dlexec
+payload/*.o
+payload/*.bin
