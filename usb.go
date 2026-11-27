@@ -90,22 +90,36 @@ func (d *usbDevice) ioctlPtr(request uintptr, arg unsafe.Pointer) error {
 	return nil
 }
 
+const bulkChunk = 64 * 1024
+
 func (d *usbDevice) bulk(ep byte, buf []byte, timeout time.Duration) (int, error) {
 	if len(buf) == 0 {
 		return 0, nil
 	}
-	bt := bulkTransfer{
-		ep:      uint32(ep),
-		len:     uint32(len(buf)),
-		timeout: uint32(timeout.Milliseconds()),
-		data:    uint64(uintptr(unsafe.Pointer(&buf[0]))),
+	total := 0
+	for off := 0; off < len(buf); off += bulkChunk {
+		end := off + bulkChunk
+		if end > len(buf) {
+			end = len(buf)
+		}
+		sub := buf[off:end]
+		bt := bulkTransfer{
+			ep:      uint32(ep),
+			len:     uint32(len(sub)),
+			timeout: uint32(timeout.Milliseconds()),
+			data:    uint64(uintptr(unsafe.Pointer(&sub[0]))),
+		}
+		r1, _, errno := syscall.Syscall(syscall.SYS_IOCTL, uintptr(d.fd), usbdevfsBulk, uintptr(unsafe.Pointer(&bt)))
+		runtime.KeepAlive(buf)
+		if errno != 0 {
+			return total, errno
+		}
+		total += int(r1)
+		if int(r1) < len(sub) {
+			break // short transfer: device gave us fewer bytes, stop
+		}
 	}
-	r1, _, errno := syscall.Syscall(syscall.SYS_IOCTL, uintptr(d.fd), usbdevfsBulk, uintptr(unsafe.Pointer(&bt)))
-	runtime.KeepAlive(buf)
-	if errno != 0 {
-		return 0, errno
-	}
-	return int(r1), nil
+	return total, nil
 }
 
 func (d *usbDevice) out(data []byte, timeout time.Duration) error {
