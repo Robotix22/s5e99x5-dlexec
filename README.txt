@@ -1,10 +1,10 @@
 s5e99x5-dlexec
 
 A small, dependency-free Go tool that lets you run baremetal binaries at
-EL1. Main target as of now is s5e9945 (in particular, the S25 FE). Should
+EL1. Main target as of now is s5e9945 (in particular, the S24). Should
 be applicable on s5e9955 and such, hopefully, up to the nov 2026 patches.
 
-Developed against bit 4 INS firmware for s25 fe
+Developed against bit 18 EUX (S921BXXSIEZJ1) firmware for s24
 
 Layout is as follows:
   main.go - command-line interface;
